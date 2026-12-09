@@ -14,16 +14,22 @@ import * as utils from '../lib/utils'
 export function createProductReviews () {
   return async (req: Request, res: Response) => {
     const user = security.authenticatedUsers.from(req)
+    const author = user?.data?.email ?? 'Anonymous'
     challengeUtils.solveIf(
       challenges.forgedReviewChallenge,
       () => user?.data?.email !== req.body.author
     )
 
+    if (typeof req.body.message !== 'string') {
+      return res.status(400).json({ error: 'Invalid input' })
+    }
+    const message = security.sanitizeSecure(req.body.message)
+
     try {
       await reviewsCollection.insert({
         product: req.params.id,
-        message: req.body.message,
-        author: req.body.author,
+        message,
+        author,
         likesCount: 0,
         likedBy: []
       })
