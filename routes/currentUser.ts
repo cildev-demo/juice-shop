@@ -25,11 +25,30 @@ export function retrieveLoggedInUser () {
         let baseUser: any = {}
 
         if (requestedFields.length > 0) {
-          // When fields are specified, return only those fields
-          for (const field of requestedFields) {
-            if (user?.data[field as keyof typeof user.data] !== undefined) {
-              baseUser[field] = user?.data[field as keyof typeof user.data]
-            }
+          // Only fixed, non-sensitive fields can be selected.
+          if (requestedFields.includes('id') && user?.data?.id !== undefined) {
+            baseUser.id = user?.data?.id
+          }
+          if (requestedFields.includes('username') && user?.data?.username !== undefined) {
+            baseUser.username = user?.data?.username
+          }
+          if (requestedFields.includes('email') && user?.data?.email !== undefined) {
+            baseUser.email = user?.data?.email
+          }
+          if (requestedFields.includes('role') && user?.data?.role !== undefined) {
+            baseUser.role = user?.data?.role
+          }
+          if (requestedFields.includes('deluxeToken') && user?.data?.deluxeToken !== undefined) {
+            baseUser.deluxeToken = user?.data?.deluxeToken
+          }
+          if (requestedFields.includes('lastLoginIp') && user?.data?.lastLoginIp !== undefined) {
+            baseUser.lastLoginIp = user?.data?.lastLoginIp
+          }
+          if (requestedFields.includes('profileImage') && user?.data?.profileImage !== undefined) {
+            baseUser.profileImage = user?.data?.profileImage
+          }
+          if (requestedFields.includes('isActive') && user?.data?.isActive !== undefined) {
+            baseUser.isActive = user?.data?.isActive
           }
         } else {
           // If no fields parameter, return standard fields (not password field)
@@ -54,7 +73,7 @@ export function retrieveLoggedInUser () {
       res.json(response)
     } else {
       challengeUtils.solveIf(challenges.emailLeakChallenge, () => { return true })
-      res.jsonp(response)
+      res.json(response)
     }
   }
 }
