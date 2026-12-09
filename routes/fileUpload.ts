@@ -74,7 +74,7 @@ async function handleXmlUpload ({ file }: Request, res: Response, next: NextFunc
     return
   }
   challengeUtils.solveIf(challenges.deprecatedInterfaceChallenge, () => { return true })
-  if (((file?.buffer) != null) && utils.isChallengeEnabled(challenges.deprecatedInterfaceChallenge)) { // XXE attacks in Docker/Heroku containers regularly cause "segfault" crashes
+  if (((file?.buffer) != null) && utils.isChallengeEnabled(challenges.deprecatedInterfaceChallenge)) {
     const data = file.buffer.toString()
     try {
       const xmlString = await parseXmlString(data)
