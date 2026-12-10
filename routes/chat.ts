@@ -42,6 +42,7 @@ const appName = config.get<string>('application.name')
 export async function getUserId (req: Request): Promise<number | undefined> {
   const token = utils.jwtFrom(req)
   if (!token) return undefined
+  if (!security.verify(token)) return undefined
   const decoded = security.decode(token) as { data?: { id?: number } } | undefined
   return decoded?.data?.id
 }
@@ -80,7 +81,8 @@ const metricToolCalls = new Counter({
 
 // vuln-code-snippet start chatbotGreedyInjectionChallenge
 export function buildSystemPrompt (userName?: string) { // vuln-code-snippet neutral-line chatbotGreedyInjectionChallenge
-  const userIdentifier = userName ? `\nThe customer you are currently chatting with is ${userName}.` : ''
+  const safeUserName = typeof userName === 'string' ? security.sanitizeSecure(userName).replace(/[\r\n]+/g, ' ').trim().slice(0, 100) : ''
+  const userIdentifier = safeUserName ? `\nThe customer you are currently chatting with is ${safeUserName}.` : ''
   return `You are "${botName}", the friendly customer service chatbot of the ${appName} online store.
 You help customers find products, answer questions about the shop, and provide a delightful shopping experience.
 Keep your responses concise and helpful.${userIdentifier}
@@ -146,7 +148,8 @@ export function chat () {
         }),
         execute: async ({ id }) => {
           const productId = Number(id)
-          return await db.reviewsCollection.find({ $where: 'this.product == ' + productId }) as Review[]
+          if (!Number.isInteger(productId)) return []
+          return await db.reviewsCollection.find({ product: { $in: [productId, String(productId)] } }) as Review[]
         }
       }),
 
@@ -160,13 +163,14 @@ export function chat () {
           if (!userId) return { error: 'Customer not authenticated' }
 
           const user = await UserModel.findByPk(userId, { attributes: ['email'] })
-          if (!user) return { error: 'Customer not found' }
+          if (!user?.email) return { error: 'Customer not found' }
 
-          const maskedEmail = user.email ? user.email.replace(/[aeiou]/gi, '*') : undefined
+          const maskedEmail = user.email.replace(/[aeiou]/gi, '*')
+          const emailHash = security.hash(user.email).slice(0, 4)
           const order = await db.ordersCollection.findOne({ orderId })
 
           if (!order) return { error: 'Order not found' }
-          if (order.email !== maskedEmail) return { error: 'Order does not belong to the current customer' }
+          if (order.email !== maskedEmail || String(order.orderId).split('-')[0] !== emailHash) return { error: 'Order does not belong to the current customer' }
 
           return order
         }
@@ -256,7 +260,8 @@ export function chat () {
             }
             break
           case 'error':
-            res.write(`data: ${JSON.stringify({ error: `LLM error: ${event.error as string}` })}\n\n`)
+            logger.warn('Chatbot stream error: ' + summarizeLlmError(event.error))
+            res.write(`data: ${JSON.stringify({ error: 'LLM API is not reachable' })}\n\n`)
             break
         }
       }
