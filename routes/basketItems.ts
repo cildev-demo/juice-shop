@@ -82,11 +82,25 @@ export function quantityCheckBeforeBasketItemUpdate () {
         res.status(401).send('{\'error\' : \'Invalid BasketId\'}')
         return
       }
-      if (req.body.quantity) {
+      const requestedQuantity = req.body.quantity
+      let quantity: number | undefined
+      if (requestedQuantity !== undefined && requestedQuantity !== null && requestedQuantity !== '') {
+        if (typeof requestedQuantity !== 'number' && typeof requestedQuantity !== 'string') {
+          res.status(400).json({ error: 'Invalid quantity' })
+          return
+        }
+        quantity = Number(requestedQuantity)
+        if (!Number.isInteger(quantity)) {
+          res.status(400).json({ error: 'Invalid quantity' })
+          return
+        }
+      }
+      req.body = quantity !== undefined ? { quantity } : {}
+      if (quantity !== undefined) {
         if (item == null) {
           throw new Error('No such item found!')
         }
-        void quantityCheck(req, res, next, item.ProductId, req.body.quantity).catch((error: Error) => {
+        void quantityCheck(req, res, next, item.ProductId, quantity).catch((error: Error) => {
           next(error)
         })
       } else {

@@ -26,12 +26,15 @@ function ensureFileIsPassed ({ file }: Request, res: Response, next: NextFunctio
 
 async function extractZipBuffer (buffer: Buffer) {
   const directory = await unzipper.Open.buffer(buffer)
+  const complaintsDirectory = path.resolve('uploads/complaints')
   for (const entry of directory.files) {
     const fileName = entry.path
     const absolutePath = path.resolve('uploads/complaints/' + fileName)
     challengeUtils.solveIf(challenges.fileWriteChallenge, () => { return absolutePath === path.resolve('ftp/legal.md') })
-    if (absolutePath.includes(path.resolve('.'))) {
-      await pipeline(entry.stream(), fs.createWriteStream('uploads/complaints/' + fileName))
+    const safeFileName = path.basename(fileName)
+    const targetPath = path.resolve(complaintsDirectory, safeFileName)
+    if (targetPath !== complaintsDirectory && targetPath.startsWith(complaintsDirectory + path.sep)) {
+      await pipeline(entry.stream(), fs.createWriteStream(targetPath))
     }
   }
 }
@@ -80,7 +83,7 @@ async function handleXmlUpload ({ file }: Request, res: Response, next: NextFunc
       const xmlString = await parseXmlString(data)
       challengeUtils.solveIf(challenges.xxeFileDisclosureChallenge, () => { return (utils.matchesEtcPasswdFile(xmlString) || utils.matchesSystemIniFile(xmlString)) })
       res.status(410)
-      next(new Error('B2B customer complaints via file upload have been deprecated for security reasons: ' + utils.trunc(xmlString, 400) + ' (' + file.originalname + ')'))
+      next(new Error('B2B customer complaints via file upload have been deprecated for security reasons'))
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : String(err)
       if (errorMessage.includes('Script execution timed out')) {
@@ -91,13 +94,17 @@ async function handleXmlUpload ({ file }: Request, res: Response, next: NextFunc
         next(new Error('Sorry, we are temporarily not available! Please try again later.'))
       } else {
         res.status(410)
-        next(new Error('B2B customer complaints via file upload have been deprecated for security reasons: ' + errorMessage + ' (' + file.originalname + ')'))
+        next(new Error('B2B customer complaints via file upload have been deprecated for security reasons'))
       }
     }
   } else {
     res.status(410)
-    next(new Error('B2B customer complaints via file upload have been deprecated for security reasons (' + file?.originalname + ')'))
+    next(new Error('B2B customer complaints via file upload have been deprecated for security reasons'))
   }
+}
+
+function hasYamlAnchorOrAlias (data: string) {
+  return /(^|[\s,?\[{-])[&*][^\s,\[\]{}]+/m.test(data)
 }
 
 function handleYamlUpload ({ file }: Request, res: Response, next: NextFunction) {
@@ -109,11 +116,14 @@ function handleYamlUpload ({ file }: Request, res: Response, next: NextFunction)
   if (((file?.buffer) != null) && utils.isChallengeEnabled(challenges.deprecatedInterfaceChallenge)) {
     const data = file.buffer.toString()
     try {
+      if (hasYamlAnchorOrAlias(data)) {
+        throw new Error('YAML anchors and aliases are not allowed')
+      }
       const sandbox = { yaml, data }
       vm.createContext(sandbox)
       const yamlString = vm.runInContext('JSON.stringify(yaml.load(data))', sandbox, { timeout: 2000 })
       res.status(410)
-      next(new Error('B2B customer complaints via file upload have been deprecated for security reasons: ' + utils.trunc(yamlString, 400) + ' (' + file.originalname + ')'))
+      next(new Error('B2B customer complaints via file upload have been deprecated for security reasons'))
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : String(err)
       if (errorMessage.includes('Invalid string length') || errorMessage.includes('Script execution timed out')) {
@@ -124,12 +134,12 @@ function handleYamlUpload ({ file }: Request, res: Response, next: NextFunction)
         next(new Error('Sorry, we are temporarily not available! Please try again later.'))
       } else {
         res.status(410)
-        next(new Error('B2B customer complaints via file upload have been deprecated for security reasons: ' + errorMessage + ' (' + file.originalname + ')'))
+        next(new Error('B2B customer complaints via file upload have been deprecated for security reasons'))
       }
     }
   } else {
     res.status(410)
-    next(new Error('B2B customer complaints via file upload have been deprecated for security reasons (' + file?.originalname + ')'))
+    next(new Error('B2B customer complaints via file upload have been deprecated for security reasons'))
   }
 }
 

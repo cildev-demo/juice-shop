@@ -35,6 +35,27 @@ export function updateUserProfile () {
           req.body.username !== user.username
       })
 
+      const source = req.headers.origin ?? req.headers.referer
+      let sourceHost: string | undefined
+      if (typeof source === 'string') {
+        try {
+          sourceHost = new URL(source).host
+        } catch {
+          sourceHost = undefined
+        }
+      }
+      const requestHost = req.get('host')
+      let configuredHost: string | undefined
+      try {
+        configuredHost = new URL(config.get<string>('server.baseUrl')).host
+      } catch {
+        configuredHost = undefined
+      }
+      if (sourceHost === undefined || (sourceHost !== requestHost && sourceHost !== configuredHost)) {
+        res.status(403).send('Blocked illegal activity')
+        return
+      }
+
       const savedUser = await user.update({ username: req.body.username })
       const userWithStatus = utils.queryResultToJson(savedUser)
       const updatedToken = security.authorize(userWithStatus)
