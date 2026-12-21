@@ -21,9 +21,14 @@ export function upgradeToDeluxe () {
         res.status(400).json({ status: 'error', error: 'Something went wrong. Please try again!' })
         return
       }
-      if (req.body.paymentMode === 'wallet') {
+      const paymentMode = req.body.paymentMode === 'wallet' ? 'wallet' : req.body.paymentMode === 'card' ? 'card' : null
+      if (paymentMode === null) {
+        res.status(400).json({ status: 'error', error: 'Invalid payment mode' })
+        return
+      }
+      if (paymentMode === 'wallet') {
         const wallet = await WalletModel.findOne({ where: { UserId: req.body.UserId } })
-        if ((wallet != null) && wallet.balance < 49) {
+        if ((wallet == null) || wallet.balance < 49) {
           res.status(400).json({ status: 'error', error: 'Insuffienct funds in Wallet' })
           return
         } else {
@@ -31,7 +36,7 @@ export function upgradeToDeluxe () {
         }
       }
 
-      if (req.body.paymentMode === 'card') {
+      if (paymentMode === 'card') {
         const card = await CardModel.findOne({ where: { id: req.body.paymentId, UserId: req.body.UserId } })
         if ((card == null) || card.expYear < new Date().getFullYear() || (card.expYear === new Date().getFullYear() && card.expMonth - 1 < new Date().getMonth())) {
           res.status(400).json({ status: 'error', error: 'Invalid Card' })

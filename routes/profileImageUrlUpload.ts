@@ -131,9 +131,6 @@ function imageExtension (value: string): string {
   if (candidate === 'png') {
     return 'png'
   }
-  if (candidate === 'svg') {
-    return 'svg'
-  }
   if (candidate === 'gif') {
     return 'gif'
   }
