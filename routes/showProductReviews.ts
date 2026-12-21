@@ -38,12 +38,15 @@ export function showProductReviews () {
       const t1 = new Date().getTime()
       challengeUtils.solveIf(challenges.noSqlCommandChallenge, () => { return (t1 - t0) > 2000 })
       const user = security.authenticatedUsers.from(req)
-      for (let i = 0; i < reviews.length; i++) {
-        if (user === undefined || reviews[i].likedBy.includes(user.data.email)) {
-          reviews[i].liked = true
+      const sanitizedReviews = reviews.map((review: Review) => {
+        const sanitized = { ...review } as Omit<Review, 'likedBy'> & { likedBy?: Review['likedBy'] }
+        delete sanitized.likedBy
+        if (user === undefined || review.likedBy.includes(user.data.email)) {
+          sanitized.liked = true
         }
-      }
-      res.json(utils.queryResultToJson(reviews))
+        return sanitized
+      })
+      res.json(utils.queryResultToJson(sanitizedReviews))
     }, () => {
       res.status(400).json({ error: 'Wrong Params' })
     })

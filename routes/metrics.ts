@@ -15,6 +15,7 @@ import * as challengeUtils from '../lib/challengeUtils'
 import logger from '../lib/logger'
 import config from 'config'
 import * as utils from '../lib/utils'
+import * as security from '../lib/insecurity'
 import { totalCheatScore } from '../lib/antiCheat'
 import * as accuracy from '../lib/accuracy'
 import { reviewsCollection, ordersCollection } from '../data/mongodb'
@@ -88,6 +89,23 @@ export function serveMetrics () {
       const ignoredUserAgents = config.get<string[]>('challenges.metricsIgnoredUserAgents')
       return !ignoredUserAgents.some((ignoredUserAgent) => userAgent.includes(ignoredUserAgent))
     })
+    const cookieToken = req.headers.cookie?.split(';').map((part) => part.trim()).find((part) => part.startsWith('token='))?.slice('token='.length)
+    const token = utils.jwtFrom(req) ?? cookieToken
+    let decodedToken: { data?: { role?: string } } | undefined
+    try {
+      if (!token || !security.verify(token)) {
+        res.status(401).json({ error: 'Unauthorized' })
+        return
+      }
+      decodedToken = security.decode(token) as { data?: { role?: string } } | undefined
+    } catch {
+      res.status(401).json({ error: 'Unauthorized' })
+      return
+    }
+    if (decodedToken?.data?.role !== security.roles.admin) {
+      res.status(403).json({ error: 'Malicious activity detected' })
+      return
+    }
     res.set('Content-Type', register.contentType)
     res.end(await register.metrics())
   }

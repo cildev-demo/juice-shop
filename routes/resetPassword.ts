@@ -7,10 +7,9 @@ import config from 'config'
 import { type Request, type Response, type NextFunction } from 'express'
 
 import type { Memory as MemoryConfig } from '../lib/config.schema'
-import { SecurityAnswerModel } from '../models/securityAnswer'
+import { SecurityAnswerModel, verifySecurityAnswer } from '../models/securityAnswer'
 import * as challengeUtils from '../lib/challengeUtils'
 import { challenges, users } from '../data/datacache'
-import * as security from '../lib/insecurity'
 import { UserModel } from '../models/user'
 
 export function resetPassword () {
@@ -38,7 +37,7 @@ export function resetPassword () {
           where: { email }
         }]
       })
-      if ((data != null) && security.hmac(answer) === data.answer) {
+      if ((data != null) && verifySecurityAnswer(answer, data.answer)) {
         const user = await UserModel.findByPk(data.UserId)
         if (user) {
           const updatedUser = await user.update({ password: newPassword })
