@@ -21,6 +21,10 @@ export function likeProductReviews () {
       return res.status(401).json({ error: 'Unauthorized' })
     }
 
+    if (typeof id !== 'string' || id.length === 0) {
+      return res.status(400).json({ error: 'Wrong Params' })
+    }
+
     try {
       const review = await db.reviewsCollection.findOne({ _id: id })
       if (!review) {
@@ -52,7 +56,7 @@ export function likeProductReviews () {
         )
         res.json(result)
       } catch (err) {
-        res.status(500).json(err)
+        res.status(500).json({ error: 'Internal Server Error' })
       }
     } catch (err) {
       res.status(400).json({ error: 'Wrong Params' })
