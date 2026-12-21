@@ -23,9 +23,20 @@ export function addWalletBalance () {
     const cardId = req.body.paymentId
     const card = cardId ? await CardModel.findOne({ where: { id: cardId, UserId: req.body.UserId } }) : null
     if (card != null) {
+      const rawBalance: unknown = req.body.balance
+      let balance = Number.NaN
+      if (typeof rawBalance === 'number') {
+        balance = rawBalance
+      } else if (typeof rawBalance === 'string' && /^[1-9][0-9]{0,6}$/.test(rawBalance)) {
+        balance = Number(rawBalance)
+      }
+      if (!Number.isSafeInteger(balance) || balance < 1 || balance > 1000000) {
+        res.status(400).json({ status: 'error', message: 'Invalid balance.' })
+        return
+      }
       try {
-        await WalletModel.increment({ balance: req.body.balance }, { where: { UserId: req.body.UserId } })
-        res.status(200).json({ status: 'success', data: req.body.balance })
+        await WalletModel.increment({ balance }, { where: { UserId: req.body.UserId } })
+        res.status(200).json({ status: 'success', data: balance })
       } catch {
         res.status(404).json({ status: 'error' })
       }

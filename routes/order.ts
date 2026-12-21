@@ -36,6 +36,27 @@ export function placeOrder () {
       .then(async (basket: BasketModel | null) => {
         if (basket != null) {
           const customer = security.authenticatedUsers.from(req)
+          const customerId = customer?.data?.id ?? req.body.UserId
+          if (customerId == null || Number(basket.UserId) !== Number(customerId)) {
+            res.status(403).json({ error: 'Malicious activity detected' })
+            return
+          }
+          const requestedDeliveryMethodId = req.body.orderDetails?.deliveryMethodId
+          let deliveryMethodId: number | null = null
+          if (requestedDeliveryMethodId) {
+            if (requestedDeliveryMethodId === 1 || requestedDeliveryMethodId === '1') {
+              deliveryMethodId = 1
+            } else if (requestedDeliveryMethodId === 2 || requestedDeliveryMethodId === '2') {
+              deliveryMethodId = 2
+            } else if (requestedDeliveryMethodId === 3 || requestedDeliveryMethodId === '3') {
+              deliveryMethodId = 3
+            } else if (requestedDeliveryMethodId === '0') {
+              deliveryMethodId = null
+            } else {
+              res.status(400).json({ error: 'Invalid delivery method.' })
+              return
+            }
+          }
           const email = customer ? customer.data ? customer.data.email : '' : ''
           const orderId = security.hash(email).slice(0, 4) + '-' + utils.randomHexString(16)
           const pdfFile = `order_${orderId}.pdf`
@@ -121,8 +142,8 @@ export function placeOrder () {
             price: 0,
             eta: 5
           }
-          if (req.body.orderDetails?.deliveryMethodId) {
-            const deliveryMethodFromModel = await DeliveryModel.findOne({ where: { id: req.body.orderDetails.deliveryMethodId } })
+          if (deliveryMethodId !== null) {
+            const deliveryMethodFromModel = await DeliveryModel.findOne({ where: { id: deliveryMethodId } })
             if (deliveryMethodFromModel != null) {
               deliveryMethod.deluxePrice = deliveryMethodFromModel.deluxePrice
               deliveryMethod.price = deliveryMethodFromModel.price
