@@ -16,6 +16,21 @@ interface RequestWithRawBody extends Request {
   rawBody: string
 }
 
+function normalizeQuantity (value: unknown): number | undefined {
+  if (typeof value === 'number') {
+    return Number.isSafeInteger(value) && value >= 1 ? value : undefined
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    if (trimmed === '') {
+      return undefined
+    }
+    const parsed = Number(trimmed)
+    return Number.isSafeInteger(parsed) && parsed >= 1 ? parsed : undefined
+  }
+  return undefined
+}
+
 export function addBasketItem () {
   return async (req: Request, res: Response, next: NextFunction) => {
     const result = utils.parseJsonCustom((req as RequestWithRawBody).rawBody)
@@ -49,10 +64,16 @@ export function addBasketItem () {
       return
     }
 
+    const quantity = normalizeQuantity(quantities[quantities.length - 1])
+    if (quantity === undefined) {
+      res.status(400).json({ error: 'Invalid quantity' })
+      return
+    }
+
     const basketItem = {
       ProductId: productIds[productIds.length - 1],
       BasketId: basketId,
-      quantity: quantities[quantities.length - 1]
+      quantity
     }
 
     const basketItemInstance = BasketItemModel.build(basketItem)
@@ -67,7 +88,13 @@ export function addBasketItem () {
 
 export function quantityCheckBeforeBasketItemAddition () {
   return (req: Request, res: Response, next: NextFunction) => {
-    void quantityCheck(req, res, next, req.body.ProductId, req.body.quantity).catch((error: Error) => {
+    const quantity = normalizeQuantity(req.body?.quantity)
+    if (quantity === undefined) {
+      res.status(400).json({ error: 'Invalid quantity' })
+      return
+    }
+    req.body = { ...req.body, quantity }
+    void quantityCheck(req, res, next, req.body.ProductId, quantity).catch((error: Error) => {
       next(error)
     })
   }
@@ -85,12 +112,8 @@ export function quantityCheckBeforeBasketItemUpdate () {
       const requestedQuantity = req.body.quantity
       let quantity: number | undefined
       if (requestedQuantity !== undefined && requestedQuantity !== null && requestedQuantity !== '') {
-        if (typeof requestedQuantity !== 'number' && typeof requestedQuantity !== 'string') {
-          res.status(400).json({ error: 'Invalid quantity' })
-          return
-        }
-        quantity = Number(requestedQuantity)
-        if (!Number.isInteger(quantity)) {
+        quantity = normalizeQuantity(requestedQuantity)
+        if (quantity === undefined) {
           res.status(400).json({ error: 'Invalid quantity' })
           return
         }
@@ -113,6 +136,11 @@ export function quantityCheckBeforeBasketItemUpdate () {
 }
 
 async function quantityCheck (req: Request, res: Response, next: NextFunction, id: number, quantity: number) {
+  if (!Number.isSafeInteger(quantity) || quantity < 1) {
+    res.status(400).json({ error: 'Invalid quantity' })
+    return
+  }
+
   const product = await QuantityModel.findOne({ where: { ProductId: id } })
   if (product == null) {
     throw new Error('No such product found!')
